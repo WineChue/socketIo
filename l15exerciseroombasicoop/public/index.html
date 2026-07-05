@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO Room Basic</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+</head>
+<body class="p-3">
+
+    <div class="container">
+        <h1 class="mb-3">Socket.IO Room Basic</h1>
+
+        <!-- Profile -->
+         <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-5">
+                        <input type="text" id="username" class="form-control" placeholder="Enter your name">
+                    </div>
+                    <div class="col-md-2">
+                        <button id="setprofilebtn" class="w-100 btn btn-dark">Set Name</button>
+                    </div>
+                    <div class="col-md-5">
+                        <div id="profilestatus" class="text-muted">Name : (not set)</div>
+                    </div>
+                </div>
+            </div>
+         </div>
+
+         <!-- Room -->
+         <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                        <select id="roomselect" class="form-select">
+                            <option value="room1">Room One</option>
+                            <option value="room2">Room Two</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button id="joinroom-btn" class="w-100 btn btn-primary">Join Room</button>
+                    </div>
+                    <div class="col-md-4">
+                        <p id="currentroom" class="fw-semibold">Current Room : (none)</p>
+                        <p id="currentuser" class="text-muted">Current User : 0</p>
+                    </div>
+                </div>
+            </div>
+         </div>
+
+         <!-- Message  -->
+        <form id="messageform" action="" class="mb-3">  
+
+            <div class="row g-2 align-items-center mb-3">
+
+                <div class="col-md-8">
+                    <input type="text" name="usermessage" id="usermessage" class="form-control" placeholder="Enter your message">
+                </div>
+
+                <div class="col-md-2">
+                    <input type="submit" class="w-100 btn btn-success" value="send">
+                </div>  
+                
+                <div class="col-md-2">
+                    <button type="button" id="clearbtn" class="w-100 btn btn-outline-secondary" >Clear</button>
+                </div>  
+
+            </div>
+                    
+        </form>
+
+        <hr>
+
+        <p id="typingstatus" class="text-muted"></p>
+        <ul id="display" class="list-group"></ul>
+
+    </div>
+
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+
+        const display = document.querySelector("#display");
+        const typingstatus = document.getElementById("typingstatus");
+        const getinput = document.querySelector("#usermessage");
+
+        const socket = io();
+
+        let typingtimeout = null;
+        let setRoom;
+
+        let newli = (msg)=>{
+            const newli = document.createElement("li");
+            newli.className = "list-group-item";
+            newli.textContent = msg;
+            display.appendChild(newli);
+
+            // display.scrollTop = display.scrollHeight;
+        }
+
+        //connect
+        socket.on("connect",()=>{
+            newli(`Connected to , My ID : ${socket.id} `);
+        });
+
+        //set profile
+        document.querySelector("#setprofilebtn").addEventListener("click",()=>{
+            const name = document.querySelector("#username").value.trim();
+
+            socket.emit("setProfileFromClient",{name},(res)=>{
+                if(!res?.ok) return newli(`Set name failed : ${res?.error}`);
+
+                document.querySelector("#profilestatus").textContent = `Name : ${name}`;
+                newli(`System : Name set to ${res.name}`);
+            });
+        });
+
+
+        //join room
+        document.querySelector("#joinroom-btn").addEventListener("click",(e)=>{
+            const selected = document.querySelector("#roomselect");
+            const selectedroom = selected.value;
+            console.log(selectedroom); 
+
+            if(!selectedroom) return;
+
+            socket.emit("joinRoomFromClient",selectedroom,(roomname,count)=>{
+                document.querySelector("#currentuser").textContent = `Current User : ${count}`;
+            });
+
+        });
+
+        
+        //Receive joined room from server 
+        socket.on("joinedRoomFromServer",(room)=>{
+
+            setRoom = room;
+            document.querySelector("#currentroom").textContent = `Current Room : ${setRoom}`;
+
+            newli(`You joined : ${setRoom}`);
+        });
+
+        //Typing indicator from users
+        socket.on("typingFromServer",(data)=>{
+            typingstatus.textContent = `${data.from} is typing...`;
+
+            if(typingtimeout) clearTimeout(typingtimeout);
+
+            typingtimeout = setTimeout(()=>{
+                typingstatus.textContent = ``;
+            },2000); 
+        });
+
+        socket.on("stoptypingFromServer",(data)=>{
+            typingstatus.textContent = ``;
+        });
+
+        // Emit typing Events 
+        getinput.addEventListener("input",(e)=>{
+            if(getinput.value.trim().length > 0){
+                socket.emit("typingFromClient");
+            }else{
+                socket.emit("stoptypingFromClient");
+            }
+        })
+
+        // Live room user count (for All clients)
+        socket.on("roomUsers",(data)=>{
+            document.querySelector("#currentuser").textContent = `Current User : ${data.count}`;
+        });
+
+        //Handle form submit 
+        document.querySelector("#messageform").addEventListener("submit",(e)=>{
+            e.preventDefault();
+
+            const input = document.querySelector("#usermessage");
+            const getinputval = input.value.trim();
+
+            if(!getinputval) return;
+
+            socket.emit("messageFromClient",{getinputval},(res)=>{
+                if(!res?.ok) newli(`Send Failed : ${res?.error}`);
+            });
+
+            socket.emit("stoptypingFromClient");
+
+            input.value = "";
+            input.focus();
+        });
+
+        //Receive message from server 
+        socket.on("messageFromServer",(data)=>{
+            newli(`From ${data.from} : ${data.text}`);
+        });
+
+        //System Message
+        socket.on("systemAlertFromServer",(data)=>{
+            newli(`System : ${data.text}`);
+        });
+
+        //Clear UI
+        document.querySelector("#clearbtn").addEventListener("click",()=>{
+            display.innerHTML = ``;
+        })
+
+
+        //Handle error
+        socket.on("error",(err)=>{
+            console.error(`Socket error : (${socket.id} )` , err);
+        });
+
+        //Handle disconnect
+        socket.on("disconnect",(reason)=>{
+            console.log("Server disconnected :",reason);
+        });
+
+        //Reconnect
+        socket.on("reconnect",(attemptNumber)=>{
+            console.log("Server reconnect successfully :",attemptNumber);
+        });
+
+
+    </script>
+</body>
+</html>

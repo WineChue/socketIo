@@ -1,0 +1,28 @@
+#announcementbox{
+    display: none;
+}
+
+.error-message{
+    color: red;
+}
+
+.success-message{
+    color: green;
+}
+
+.system-message{
+    background-color: #f5f5f5;
+    color: steelblue;
+}
+
+.card{
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+}
+
+table{
+    font-size: 14px;
+}
+
+#totalusers,#totalmessages,#toproom{
+    font-weight: bold;
+}

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO Room Basic By Namespace and Room</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <style>
+        body{
+            font-family: systemui,sans-serif;
+        }
+
+        #ns-button button.active{
+            font-weight: bold;
+            border: 3px solid #000;
+        }
+
+        #chat-box{
+            height: 350px;
+            overflow-y: auto;
+        }
+
+        .ns-pills{
+            font-size: 12px;
+            background-color: #f4f4f4;
+            color: #777;
+            padding:2px 5px ;
+            border-radius: 9px;
+            margin-left: 10px;
+        }
+
+    </style>
+</head>
+<body class="p-3">
+
+    <div class="container-fluid">
+        <h6 class="mb-3">Socket.IO Room Basic By Namespace + Room</h6>
+
+        <div class="row">
+
+            <!-- left panel  -->
+             <div class="col-md-3 mb-3">
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h6>Set Profile</h6>
+                        <div class="input-group mb-2">
+                            <input type="text" id="username" class="form-control" placeholder="Enter your name">
+                            <button id="set-profile-btn" class="btn btn-dark">Set</button>
+                        </div>
+                        <small id="profile-status" class="text-muted mb-0">Name : (not set)</small>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-body">
+                        <h6>Namespaces</h6>
+                        <div id="ns-buttons" class="list-group">
+                            <!-- <button type="button" class="list-group-item list-group-item-action">Laravel <span class="ns-pills">/laravel</span></button> -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-body">
+                        <h6>Online Users</h6>
+                        <ul id="online-users" class="list-group"></ul>
+                    </div>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-body">
+                        <h6>Private Message</h6>
+
+                        <input type="text" id="private-to" class="form-control mb-2" placeholder="Receiver Socket ID">
+                        <input type="text" id="private-text" class="form-control mb-2" placeholder="Private message ">
+
+                        <button type="button" id="send-private-btn" class="w-100 btn btn-warning">Send Private Message</button>
+                    </div>
+                </div>
+
+                
+             </div>
+
+            <!-- right panel  -->
+             <div class="col-md-9">
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <h6>Current Namespace : <span id="current-ns">none</span></h6>
+
+                        <p id="ns-description" class="text-muted mb-2">none</p>
+                        <p id="ns-usercount" class="text-muted fw-semibold mb-2">Namespace Users : 0</p>
+                        <p id="current-room" class="text-muted fw-semibold mb-2">Current Room : (none)</p>
+
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-6">
+                                <select id="room-select" class="form-select">
+                                    <option selected disabled >Select room</option>
+                                    
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                <button id="join-room-btn" class="w-100 btn btn-primary">Join Room</button>
+                            </div>
+
+                            <div class="col-md-3">
+                               
+                                <p id="room-users-count" class="fw-semibold text-success">Room Users : 0</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-body">
+                        <p id="typing-status" class="text-muted"></p>
+
+                        <div id="chat-box" class="bg-light border rounded p-2 mb-2">
+                            <ul id="display" class="list-group list-group-flush">
+
+                            </ul>
+                        </div>
+
+                        <form id="message-form"  class="mb-0">  
+                            <div class="input-group">
+                                <input type="text" name="user-message" id="user-message" class="form-control" placeholder="Enter your message..." autocomplete="off">
+                                <button type="submit" class="btn btn-primary">Send</button>
+                            </div>                        
+                        </form>
+
+                        <button type="button" id="clear-btn" class=" btn btn-outline-secondary btn-sm mt-3" >Clear Messages</button>
+
+                    </div>
+                    
+                </div>
+
+                <hr>
+                
+
+            </div>
+        </div>
+    </div>
+    
+    
+
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+
+        const currentnsSpan = document.querySelector("#current-ns");
+        const nsdescriptionP = document.querySelector("#ns-description");
+        const nsusercountP = document.querySelector("#ns-usercount");
+        const display = document.querySelector("#display");
+        const nsbtncontainer = document.querySelector("#ns-buttons");
+
+        const roomselect = document.querySelector("#room-select");
+        const currentroomP = document.querySelector("#current-room");
+        const roomusercountP = document.querySelector("#room-users-count");
+
+        const typingstatus = document.querySelector("#typing-status");
+        const userinput = document.querySelector("#user-message");
+
+        const profilestatus = document.querySelector("#profile-status");
+        const username = document.querySelector("#username");
+
+        const onlineuserul = document.querySelector("#online-users");
+
+
+        let currentNsSocket = null;
+
+        let currentRoom = null;
+
+        let typingtimeout = null;
+
+        let newli = (msg)=>{
+            const newli = document.createElement("li");
+            newli.classList.add("list-group-item");
+            newli.textContent = msg;
+            display.appendChild(newli);
+
+            //auto scroll to bottom 
+            const chatboxdiv = document.querySelector("#chat-box");
+            chatboxdiv.scrollTop = chatboxdiv.scrollHeight;
+
+            console.log(chatboxdiv.scrollTop,chatboxdiv.scrollHeight);
+        
+        }
+
+        let clearchatUI = ()=>{
+            display.innerHTML = "";
+            typingstatus.textContent = "";
+
+            currentRoom = null;
+
+            currentroomP.textContent = `Current Room : (none)`;
+            roomusercountP.textContent = "Room User : 0";
+
+
+        };
+
+        //Connect to Same Origin 
+        const rootsocket = io();
+        // console.log(socket);
+
+        let setRoom;
+
+        rootsocket.on("connect",()=>{
+            newli(`Connected to / , My ID : ${rootsocket.id} `);
+        });
+
+        //Receive Namespace List 
+        rootsocket.on("nslist",(nsdata)=>{
+            // console.log("Namespaces from server",nsdata);
+
+            //clear all btns first (prevent for append btns)
+            nsbtncontainer.innerHTML = '';
+
+            nsdata.forEach((ns)=>{
+
+                // <button type="button" class="list-group-item list-group-item-action">Laravel <span class="ns-pills">/laravel</span></button>
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "list-group-item list-group-item-action";
+                btn.textContent = ns.name;
+
+                const span = document.createElement("span");
+                span.className = "ns-pills";
+                span.textContent = ns.endpoint;
+                btn.appendChild(span);
+
+                btn.addEventListener("click",()=>{
+                    namespaceSwitchHandler(ns);
+                })
+
+                nsbtncontainer.appendChild(btn);
+
+            });
+        });
+
+        //NamespaceHandler (switch namespace)
+        function namespaceSwitchHandler(namespace){
+            // console.log(namespace);
+            currentnsSpan.textContent = `${namespace.name} (${namespace.endpoint})`;
+            nsdescriptionP.textContent = `${namespace.description}`;
+
+            //Close existing 
+            if(currentNsSocket){
+                currentNsSocket.close();
+                currentNsSocket = null;
+            }
+
+            //Clear Messages 
+            display.innerHTML = "";
+
+
+            // Mark active in button 
+            Array.from(nsbtncontainer.children).forEach(btn=>{
+                btn.classList.remove("active");
+
+                if(btn.textContent.startsWith(namespace.name)){
+                    btn.classList.add("active");
+                }
+            });
+
+            //Connected to that namespace 
+            currentNsSocket = io(namespace.endpoint);
+
+            currentNsSocket.on("connect",()=>{
+                newli(`Client Print : Connected to namespace ${namespace.endpoint} with id ${currentNsSocket.id}`);
+            });
+
+            currentNsSocket.on("welcome",(payload)=>{
+                newli(`${payload.msg}`);
+            });
+
+            //print room 
+            currentNsSocket.on("roomList",(rooms)=>{
+                roomselect.innerHTML = `<option selected disabled >Select room</option>`;
+                rooms.forEach(room=>{
+                    const option = document.createElement("option");
+                    option.value = room;
+                    option.textContent = room;
+                    roomselect.appendChild(option);
+                });
+            });
+
+            //chat message from server 
+            currentNsSocket.on("messageFromServerToNS",(payload)=>{
+                newli(`${payload.from} At ${payload.at} : ${payload.text}`);
+            });
+
+            //receive namespace user count
+            currentNsSocket.on("userCountFromServerToNS",(payload)=>{
+                if(namespace.endpoint === payload.ns){
+                    nsusercountP.textContent = `Namespace Users : ${payload.count}`;
+                }
+            });
+
+            //receive namespace room users count
+            currentNsSocket.on("userCountFromServerToNSRoom",(payload)=>{
+                if(currentRoom === payload.roomname){
+                    roomusercountP.textContent = `Room Users : ${payload.count}`;
+                }
+            });
+
+
+            //System Message 
+            currentNsSocket.on("systemMessageFromServer",(data)=>{
+                newli(`System : ${data.text}`);
+            });
+
+            //receive typing 
+            currentNsSocket.on("typingFromServerNS",(payload)=>{
+                if(namespace.endpoint !== payload.ns) return; 
+
+                typingstatus.textContent = `${payload.from} is typing ..payload.`;
+
+                if(typingtimeout) clearTimeout();
+
+                typingtimeout = setTimeout(() => {
+                    typingstatus.textContent = ``;    
+                }, 2000);
+
+            });
+            
+
+            //receive stop typing
+            currentNsSocket.on("stopTypingFromServerNS",(payload)=>{
+                if(namespace.endpoint !== payload.ns) return; 
+
+                typingstatus.textContent = ``;
+
+            });
+
+            //Online Users 
+            currentNsSocket.on("onlineUsersFromServer",(users)=>{
+                onlineuserul.innerHTML = "";
+
+                users.forEach(user=>{
+                    const li = document.createElement("li");
+                    li.classList = "list-group-item small";
+                    li.textContent = `${user.name} ${user.room ? "("+user.room+")" : "" }`;
+                    onlineuserul.appendChild(li);
+                });
+            });
+
+            //Private Message 
+            currentNsSocket.on("privateMesssageFromServer",(payload)=>{
+                newli(`[Private] : ${payload.from} At ${payload.at} : ${payload.text}`);
+            });
+
+
+        }
+
+
+        //Set profile 
+        document.querySelector("#set-profile-btn").addEventListener("click",()=>{
+
+            const name = username.value.trim();
+
+            if(!currentNsSocket){
+                newli(`Please select a namespace first.`);
+                return;
+            }
+
+            currentNsSocket.emit("setProfileFromClient",{name},(res)=>{
+
+                if(!res?.ok){
+                    newli(`Set Profile Failed : ${res.err}`);
+                    return;
+                }
+
+                profilestatus.textContent = `Name : ${name}`;
+                newli(`System : Your name is now ${res.name}`);
+
+            });
+
+        });
+
+
+        // join Room 
+        document.querySelector("#join-room-btn").addEventListener("click",()=>{
+            const selectedroom = roomselect.value;
+
+            if(!currentNsSocket){
+                newli(`Please select a namespace first`);
+                return;
+            }
+
+            if(!selectedroom){
+                newli(`Please select a Room`);
+                return;
+            }
+
+            //choose namespace
+            currentNsSocket.emit("joinRoomFromClient",selectedroom,(res)=>{
+
+                console.log(res);
+
+                if(!res?.ok){
+                    newli(`Join room failed : ${res.error}`);
+                    return;
+                }
+
+                currentRoom = res.room;
+                currentroomP.textContent = `Current Room : ${res.room}`;
+                roomusercountP.textContent = `Room Users : ${res.count}`;
+
+                newli(`System : You joined ${res.room}`);
+
+            });
+
+            
+        });
+
+
+        //typing emit 
+        userinput.addEventListener("input",()=>{
+
+            if(!currentNsSocket || !currentRoom) return;
+
+            const hastext = userinput.value.trim().length > 0;
+
+            if(hastext){
+                currentNsSocket.emit("typingFromClientNS");
+            }else{
+                currentNsSocket.emit("stopTypingFromClientNS");
+            }
+
+            // if(typingtimeout) clearTimeout();
+
+            // typingtimeout = setTimeout(() => {
+            //     currentNsSocket.emit("stopTypingFromClientNS");
+            // }, 2000);
+
+        });
+
+        //Handle form submit 
+        document.querySelector("#message-form").addEventListener("submit",(e)=>{
+            e.preventDefault();
+
+            const inputval = document.querySelector("#user-message");
+            const getinputval = inputval.value.trim();
+
+
+            if(!currentNsSocket){
+                newli("Please select a namespace first.");
+                return;
+            } 
+
+            if(!currentRoom){
+                newli("Please join a room first.");
+                return;
+            }
+
+            currentNsSocket.emit("messageFromClientToNS",{getinputval},(res)=>{
+                if(!res?.ok){
+                    newli(`Send Failed : ${res.err}`);
+                }
+            });
+
+            if(!getinputval) return;
+            
+            currentNsSocket.emit("stopTypingFromClientNS");
+
+            inputval.value = "";
+            inputval.focus();
+        });
+
+        //Receive message from server 
+        rootsocket.on("messageFromServer",(data)=>{
+            newli(`From ${data.from} : ${data.text}`);
+        });
+
+        //Clear Message
+        document.querySelector("#clear-btn").addEventListener("click",()=>{
+            display.innerHTML = "";
+            typingstatus.textContent = "";
+        });
+
+        //Private Message 
+        document.querySelector("#send-private-btn").addEventListener("click",()=>{
+
+            if(!currentNsSocket){
+                newli("Please select namespace first");
+                return;
+            }
+
+            const to = document.querySelector("#private-to").value.trim();
+            const text = document.querySelector("#private-text").value.trim();
+
+            currentNsSocket.emit("privateMessageFromClient",{to,text},(res)=>{
+
+                if(!res?.ok){
+                    newli(`Private Error : ${res.err}`);
+                    return;
+                }
+
+                document.querySelector("#private-text").value = "";
+            });
+
+        });
+
+
+        //Handle error
+        rootsocket.on("error",(err)=>{
+            console.error(`Socket error : (${rootsocket.id} )` , err);
+        });
+
+        //Handle disconnect
+        rootsocket.on("disconnect",(reason)=>{
+            console.log("Server disconnected :",reason);
+        });
+
+        //Reconnect
+        rootsocket.on("reconnect",(attemptNumber)=>{
+            console.log("Server reconnect successfully :",attemptNumber);
+        });
+
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO Namespace</title>
+</head>
+<body>
+    
+    <h1>Socket.IO Default Namespace "/"</h1>
+
+    <form id="messageform" action="">
+            
+        <input type="text" name="usermessage" id="usermessage" class="" placeholder="enter your message">
+        <input type="submit" value="Send">
+           
+    </form>
+
+    <ul id="display">
+
+    </ul>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+
+    let newli = (msg)=>{
+        const newli = document.createElement("li");
+        newli.textContent = msg;
+        document.querySelector("#display").appendChild(newli);
+    }
+
+        //Connect to Same Origin 
+        const socket = io();
+        console.log(socket);
+
+        socket.on("connect",()=>{
+            console.log("Connected to Server, My ID :",socket.id);
+        });
+
+
+        //Listen from server
+        socket.on("welcome",(data)=>{
+            newli(`Welcome event from ${data.ns} : ${data.msg}`)
+        });
+
+
+        //Handle form submit 
+        document.querySelector("#messageform").addEventListener("submit",(e)=>{
+            e.preventDefault();
+
+            const input = document.querySelector("#usermessage");
+            const getinputval = input.value.trim();
+
+            
+
+            if(!getinputval) return;
+
+            socket.emit("messageFromClient",{getinputval});
+
+            input.value = "";
+            input.focus();
+        });
+
+        socket.on("messageFromServer",(data)=>{
+            newli(`${data.ns} = ${data.text}`);
+        });
+
+
+        //Handle error
+        socket.on("error",(err)=>{
+            console.error(`Socket error : (${socket.id} )` , err);
+        });
+
+        //Handle disconnect
+        socket.on("disconnect",(reason)=>{
+            console.log("Server disconnected :",reason);
+        });
+
+        //Reconnect
+        socket.on("reconnect",(attemptNumber)=>{
+            console.log("Server reconnect successfully :",attemptNumber);
+        });
+
+
+    </script>
+</body>
+</html>

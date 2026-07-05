@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO Connection</title>
+</head>
+<body>
+    
+    <h1>Socket.IO Connection</h1>
+
+    <div>
+        Go to <a href="/chat">Chat Page</a>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        //Connect to Same Origin 
+        const socket = io();
+        console.log(socket);
+
+        socket.on("connect",()=>{
+            console.log("Connected to Server, My ID :",socket.id);
+
+            socket.emit("messagefromClient",{msg:"Hi,Server"});
+        });
+
+        socket.on("messagefromServer",(payload)=>{
+            console.log("Server Say : ",payload);
+            console.log("Server Say : ",payload.data);
+        });
+
+        //Handle error
+        socket.on("error",(err)=>{
+            console.error(`Socket error : (${socket.id} )` , err);
+        });
+
+        //Handle disconnect
+        socket.on("disconnect",(reason)=>{
+            console.log("Server disconnected :",reason);
+        });
+
+        //Reconnect
+        socket.on("reconnect",(attemptNumber)=>{
+            console.log("Server reconnect successfully :",attemptNumber);
+        });
+
+
+    </script>
+</body>
+</html>

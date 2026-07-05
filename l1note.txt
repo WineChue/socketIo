@@ -1,0 +1,54 @@
+=> Socket IO (Javascript Library)
+
+    1, Real-time communication  (transfer datas Server vs Client)
+    2. Bidirectional            (Server to Client or Client to Server)
+    3. Event-based              (One event to both listen)
+
+    Special Feature : Auto-reconnection 
+
+usage for = Chat apps , live notification , online games , live location tracking ,...
+----------------------------------------------------------------------
+
+=> Install nodemon Globally (v 3.1.10)
+
+    npm install -g nodemon
+
+    nodemon -v 
+
+        (optional)
+
+        package.json 
+
+        "script":{
+            "dev":"nodemon server.js"
+        }
+
+        npm run dev 
+
+--------------------------------------------------------------------
+
+=> Intro 
+
+    https://socket.io/ 
+
+    create public folder > create index.html 
+    create server.js 
+
+=> Insall 
+
+    https://socket.io/ > Docs btn > Server left side bar > Installation (https://socket.io/docs/v4/server-installation/)
+
+    npm init -y
+    npm install express             "^5.2.1"
+    npm install socket.io           "^4.8.3"
+
+    or 
+
+    npm install express socket.io
+
+    node server.js (you may need to always server reset after something change to update)
+    nodemon server.js (auto reset)
+
+--------------------------------------------------------------------
+
+

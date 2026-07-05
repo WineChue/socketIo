@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat App</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+</head>
+<body>
+
+    <div class="container mt-4">
+        <h3>Chat App</h3>
+        <p>Go to <a href="/">Home Page</a></p>
+
+        <form id="messageform" class="mb-3" action="">
+            <div class="row">
+                <div class="col-md-6">
+                    <input type="text" name="usermessage" id="usermessage" class="form-control" placeholder="enter your message">
+                </div>
+                <div class="col-md-2">
+                    <input type="submit" class="w-100 btn btn-primary" value="Send">
+                </div>
+            </div>
+        </form>
+
+        <ul id="display" class="list-group">
+
+        </ul>
+
+    </div>
+
+
+     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        //Connect to Same Origin 
+        const socket = io();
+        console.log(socket);
+
+        socket.on("connect",()=>{
+            // console.log("Connected to Server, My ID :",socket.id);
+        });
+
+        //Handle form submit 
+
+        document.querySelector("#messageform").addEventListener("submit",(e)=>{
+
+            e.preventDefault();
+
+            const input = document.querySelector("#usermessage");
+            const getinputval = input.value.trim();
+
+            console.log(getinputval); //
+
+            if(!getinputval) return;
+
+            // Send Message to server 
+
+            socket.emit("newMessageToServer",{text:getinputval});
+
+            input.value = "";
+            input.focus();
+
+        });
+
+        
+
+        socket.on("messagefromServer",(payload)=>{
+            console.log("Server Say : ",payload);
+            console.log("Server Say : ",payload.data);
+        });
+
+        //Handle error
+        socket.on("error",(err)=>{
+            console.error(`Socket error : (${socket.id} )` , err);
+        });
+
+        //Listen from server 
+        socket.on("newMessageToClients",(data)=>{
+            console.log("New Message From Server : ",data);
+
+            const newli = document.createElement("li");
+            newli.classList.add("list-group-item");
+            newli.textContent= data.text;
+            document.querySelector("#display").appendChild(newli);
+        });
+
+        //Handle disconnect
+        socket.on("disconnect",(reason)=>{
+            console.log("Server disconnected :",reason);
+        });
+
+        //Reconnect
+        socket.on("reconnect",(attemptNumber)=>{
+            console.log("Server reconnect successfully :",attemptNumber);
+        });
+
+
+
+
+    </script>
+</body>
+</html>
